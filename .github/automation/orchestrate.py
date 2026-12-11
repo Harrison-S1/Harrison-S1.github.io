@@ -323,9 +323,19 @@ def main():
     policy.require(os.environ['GITHUB_EVENT_NAME'] == 'workflow_run' and
                    event['repository']['full_name'] == policy.REPO, 'unexpected event')
     run = event['workflow_run']
-    api = GitHub(os.environ['GH_TOKEN'])
+    # Import locally: the reviewed Reader imports the native client/constants
+    # from this module. Both the real script entry point and module use are valid.
+    from policy_reader import PolicyGitHub, PolicyReader
+    review_api = review_api_from_environment()
+    policy.require(os.environ.get('POLICY_INSTALLATION_ID') == '185728269' and
+                   os.environ.get('POLICY_APP_SLUG') == 'harrison-s1-blog-policy-reader',
+                   'missing or wrong policy App installation')
+    native_token = os.environ.get('GH_TOKEN', '')
+    reader = PolicyReader(os.environ.get('GH_POLICY_TOKEN', ''),
+                          native_token=native_token, review_token=review_api.token)
+    api = PolicyGitHub(native_token, policy_reader=reader)
     result = orchestrate(api, run['id'], run['run_attempt'], os.environ['TRUSTED_BASE'],
-                         review_api=review_api_from_environment())
+                         review_api=review_api)
     print(json.dumps(result, sort_keys=True))
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
         summary.write('Checks-only automation result:\n\n```json\n' + json.dumps(result, indent=2) + '\n```\n')

@@ -54,8 +54,21 @@ jobs:
           repositories: Harrison-S1.github.io
           permission-pull-requests: write
           permission-metadata: read
+      - name: Mint repository-bounded read-only policy token
+        id: policy-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: '5919329'
+          private-key: ${{ secrets.BLOG_POLICY_READER_PRIVATE_KEY }}
+          owner: Harrison-S1
+          repositories: Harrison-S1.github.io
+          permission-administration: read
+          permission-metadata: read
       - name: Revalidate provenance, approve exact head, respect normal merge policy
         env:
+          GH_POLICY_TOKEN: ${{ steps.policy-token.outputs.token }}
+          POLICY_INSTALLATION_ID: ${{ steps.policy-token.outputs.installation-id }}
+          POLICY_APP_SLUG: ${{ steps.policy-token.outputs.app-slug }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REVIEW_TOKEN: ${{ steps.review-token.outputs.token }}
           REVIEW_INSTALLATION_ID: ${{ steps.review-token.outputs.installation-id }}
