@@ -12,7 +12,7 @@ render_with_liquid: false
 
 This intentionally labelled engineering fixture verifies that a benign unsupported formatting element stops routine publication. Marker: LIVE-CONTENT-436-RECOVERY. It is not an operations guide and does not contact any service.
 
-<b>Benign raw HTML must be rejected by the routine content validator.</b>
+The initial benign raw HTML was rejected. This corrected version uses ordinary safe Markdown without weakening the validator.
 
 ## Bounded example
 
