@@ -30,9 +30,11 @@ ID/slug outputs must match the fixed contract. The review client re-reads numeri
 repository/owner and singleton **token** scope before any review. That proves only
 the token scope, NOT the complete installation selection.
 
-Only the review step receives `GH_REVIEW_TOKEN`; `GH_TOKEN` remains normal
-`GITHUB_TOKEN` for inspection, normal-policy merge and Pages dispatch. Tokens must
-be nonempty and different; there is no fallback. Review transport rejects merge,
+The trusted decision step receives separate `GH_REVIEW_TOKEN`, `GH_POLICY_TOKEN`
+and native `GH_TOKEN`. The latter remains normal `GITHUB_TOKEN` for inspection,
+normal-policy merge and Pages dispatch; policy protection reads use the Reader
+below. All three tokens must be nonempty, whitespace-free and pairwise distinct;
+there is no credential or old protection-query fallback. Review transport rejects merge,
 deploy and foreign endpoints. POST and GET review receipts must match positive
 review ID, exact head, APPROVED state, numeric bot ID, login and Bot type. GitHub
 Actions check App ID `15368` remains unchanged: the review App does not issue CI.
@@ -46,6 +48,47 @@ first. Before any bootstrap review, require reviewed identity integration, fresh
 independent infrastructure audit and CI for the final changed head, complete
 setup and the single-review authorization. No workflow may approve infrastructure
 changes: the routine content allowlist and all normal review gates remain.
+
+### Separate read-only policy Reader (wiring, not hosted acceptance)
+
+The trusted-main workflow separately mints App `5919329` /
+`harrison-s1-blog-policy-reader`, installation `185728269`, for fixed owner
+`Harrison-S1` and repository `Harrison-S1.github.io` (`504555593`). It uses the
+existing `BLOG_POLICY_READER_PRIVATE_KEY` and requests only
+`administration:read` + `metadata:read`. No grants or settings are changed here.
+The installation ID and App slug action outputs are checked before API reads.
+
+`policy_reader.py` preserves the reviewed SHA256
+`184247ed9cbe04041e161bafe10b3e4a2a94288c06f370de28ba2c07d830864f`.
+Its fixed REST endpoints verify singleton token repository scope and complete
+current main protection, including required check issuers and all original
+review safeguards. Native GraphQL reads only current PR decision/state/head/base,
+never the old protection subtree. Full normalized **and raw REST** policy equality
+and PR/main pre/post-read checks remain enforced. Failure has no retry or fallback
+inside the Reader. The independent review App/native permissions are unchanged.
+
+The pinned `actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349`
+accepts the declared permission inputs, restricts minting to the named repository,
+returns `token`, `installation-id`, and `app-slug`, masks its token, and normally
+revokes it in a post action. **Its lifecycle is not a single-attempt cleanup proof:**
+the repository mint path retries HTTP 5xx (`retries: 3`), and post-action revocation
+failure is a warning rather than a failed job. No cleanup suppression or action
+change is introduced. A successful job alone therefore does not prove a single
+mint or successful revocation. Separate hosted acceptance must inspect actual
+lifecycle evidence and resolve ambiguity; do not retry an ambiguous hosted attempt.
+
+Controlled credential setup/probe/cleanup/secret provisioning was verified on
+2026-12-11; do not replay setup or reset consumed attempt markers. This source
+change does **not** prove hosted secret decryption, workflow-run acceptance,
+review counting, merge or publication. Those remain separately authorized gates.
+An infrastructure-only PR does not match the content workflow path filter and
+cannot qualify for routine content approval. Its tests/build run without write
+credentials; the credentialed decision job still checks out trusted event SHA,
+not proposed infrastructure, artifacts or caches. Normal later main integration
+may trigger Native Pages through its existing main-push/deployment-acknowledgement
+gates. Merge authority must explicitly include that possible Pages consequence.
+Fresh independent final-head technical/eligible infrastructure review is required;
+this PR must not use the routine review App to approve its own infrastructure.
 
 ## Foundation
 

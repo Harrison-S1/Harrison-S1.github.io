@@ -72,7 +72,28 @@ class GitHub:
           }
         }'''
         response = self.request('POST', '/graphql', {'query': query, 'variables': {'number': number}})
-        policy.require(not response.get('errors'), 'GraphQL policy query failed')
+        if response.get('errors'):
+            # Never emit messages, extensions, data, headers or credentials. Only
+            # fixed schema names and fixed error classes may cross into logs.
+            fields = set(re.findall(r'[A-Za-z][A-Za-z0-9]*', query))
+            classes = {'FORBIDDEN', 'UNAUTHORIZED', 'NOT_FOUND', 'RATE_LIMITED',
+                       'INTERNAL', 'UNPROCESSABLE'}
+            errors = response['errors']
+            safe = []
+            if isinstance(errors, list):
+                for error in errors[:8]:
+                    error = error if isinstance(error, dict) else {}
+                    kind = error.get('type')
+                    path = error.get('path')
+                    safe.append({
+                        'type': kind if isinstance(kind, str) and kind in classes else 'OTHER',
+                        'path': [part if isinstance(part, str) and part in fields else '?'
+                                 for part in path[:8]] if isinstance(path, list) else [],
+                    })
+            raise ValueError('GraphQL policy query failed: ' + json.dumps({
+                'error_count': len(errors) if isinstance(errors, list) else 'invalid',
+                'errors': safe,
+            }, sort_keys=True))
         return response['data']['repository']['pullRequest']
 
 
@@ -302,9 +323,19 @@ def main():
     policy.require(os.environ['GITHUB_EVENT_NAME'] == 'workflow_run' and
                    event['repository']['full_name'] == policy.REPO, 'unexpected event')
     run = event['workflow_run']
-    api = GitHub(os.environ['GH_TOKEN'])
+    # Import locally: the reviewed Reader imports the native client/constants
+    # from this module. Both the real script entry point and module use are valid.
+    from policy_reader import PolicyGitHub, PolicyReader
+    review_api = review_api_from_environment()
+    policy.require(os.environ.get('POLICY_INSTALLATION_ID') == '185728269' and
+                   os.environ.get('POLICY_APP_SLUG') == 'harrison-s1-blog-policy-reader',
+                   'missing or wrong policy App installation')
+    native_token = os.environ.get('GH_TOKEN', '')
+    reader = PolicyReader(os.environ.get('GH_POLICY_TOKEN', ''),
+                          native_token=native_token, review_token=review_api.token)
+    api = PolicyGitHub(native_token, policy_reader=reader)
     result = orchestrate(api, run['id'], run['run_attempt'], os.environ['TRUSTED_BASE'],
-                         review_api=review_api_from_environment())
+                         review_api=review_api)
     print(json.dumps(result, sort_keys=True))
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
         summary.write('Checks-only automation result:\n\n```json\n' + json.dumps(result, indent=2) + '\n```\n')
