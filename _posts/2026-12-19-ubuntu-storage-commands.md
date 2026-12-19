@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "How to diagnose ‘No space left on device’ on Ubuntu Server 26.10"
+title: "No space left on Ubuntu server 26.10"
 date: 2026-12-19 18:00:00 +0000
 categories: [linux, ubuntu]
 tags: [linux, ubuntu, storage]
